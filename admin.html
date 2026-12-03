@@ -96,15 +96,17 @@ function showLogin(msg){ $("app").style.display = "none"; $("login").style.displ
 $("f").onsubmit = async e => { e.preventDefault(); sessionStorage.setItem(KEY, $("pw").value); $("pw").value = ""; await load(true); };
 $("lock").onclick = () => { sessionStorage.removeItem(KEY); showLogin(""); };
 
-// "online" = the back-end heard from it in the last 30 s (the parent posts every 3 s, a band is heard about every 5 s)
-const ONLINE_S = 30, SLOW_S = 90;
+// "online" = the back-end heard from it recently: the parent posts every 3 s (online for 12 s), a band is heard over LoRa about every 5 s
+// (online for 25 s, the same limit the back-end uses to log "lost connection"). Twice as long: "slow". Longer: offline.
+const limitOf = d => d.role === "parent" ? 12 : 25;
+const isOn = (d, now) => d.online !== false && now - d.last_seen < limitOf(d);
 const bandName = id => (/^HUB-/.test(id) ? "Parent unit " : "Band ") + String(id).split("-").pop();
 function ago(s){ return s < 5 ? "just now" : s < 60 ? Math.round(s) + " s ago" : s < 3600 ? Math.floor(s/60) + " min ago" : s < 86400 ? Math.floor(s/3600) + " h ago" : Math.floor(s/86400) + " d ago"; }
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 
 function row(d, now){
   const age = Math.max(0, now - d.last_seen);
-  const on = age < ONLINE_S, slow = !on && age < SLOW_S;
+  const on = isOn(d, now), slow = !on && age < limitOf(d) * 3;
   const via = d.role === "parent" ? "Wi-Fi (direct)" : d.hops > 0 ? `LoRa, ${d.hops} hop${d.hops > 1 ? "s" : ""}` : "LoRa (direct)";
   const bat = d.battery;
   const batHtml = bat == null ? '<span class="mute">–</span>'
@@ -130,7 +132,7 @@ async function load(first){
     const devs = (j.devices || []).slice().sort((a, b) => (a.role === "parent" ? -1 : 1) - (b.role === "parent" ? -1 : 1) || a.id.localeCompare(b.id));
     $("devs").innerHTML = devs.map(d => row(d, now)).join("");
     $("noDevs").style.display = devs.length ? "none" : "block";
-    const online = devs.filter(d => now - d.last_seen < ONLINE_S);
+    const online = devs.filter(d => isOn(d, now));
     $("cOnline").textContent = online.length + " / " + devs.length;
     const parents = online.filter(d => d.role === "parent");
     $("cParent").textContent = parents.length;
