@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="config.js?v=1"></script>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KinTrack">
+<meta name="theme-color" content="#16A34A">
+<title>KinTrack — Sign in</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
+<script>
+tailwind.config = { theme:{ extend:{
+  colors:{ bg:"#F6F8FA", panel:"#FFFFFF", border:"#E3E8EC", ink:"#0F2A2E", muted:"#64748B", green:"#059669", red:"#DC2626" },
+  fontFamily:{ body:["Inter"] }
+}}};
+</script>
+<style>
+  html,body{ background:#F6F8FA; color:#0F2A2E; font-family:Inter,sans-serif; }
+  .panel{ background:#FFFFFF; border:1px solid #E3E8EC; }
+  .material-symbols-outlined{ font-size:20px; }
+</style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+  <form id="f" class="panel rounded-2xl p-6 sm:p-8 w-full max-w-sm shadow-sm" autocomplete="on">
+    <div class="flex items-center gap-3 mb-6">
+      <div class="w-10 h-10 rounded-lg bg-green/10 border border-green/30 flex items-center justify-center">
+        <span class="material-symbols-outlined text-green" style="font-variation-settings:'FILL' 1;">family_home</span></div>
+      <div><h1 class="text-[20px] font-bold text-green leading-none">KinTrack</h1><p class="text-[12px] text-muted mt-1">Family Locator</p></div>
+    </div>
+    <label class="block mb-4"><span class="text-[12px] font-semibold text-muted uppercase tracking-wider block mb-1">Family password</span>
+      <input id="pw" type="password" autocomplete="current-password" autofocus required class="w-full text-[15px] border border-border rounded-lg py-2.5 px-3 focus:ring-green focus:border-green"></label>
+    <button id="go" class="w-full text-[15px] text-white font-semibold bg-green rounded-lg py-2.5 hover:bg-green/90 transition">Sign in</button>
+    <div id="msg" class="text-[13px] text-red mt-3 hidden"></div>
+    <p class="text-[12px] text-muted mt-5">Your child's location is private. Only people with the family password can see it.</p>
+  </form>
+<script>
+const $ = id => document.getElementById(id);
+const BACKEND = window.KIN_BACKEND;
+// only a page of this site may be the place to go to afterwards
+const next = (() => { const n = new URLSearchParams(location.search).get("next") || ""; return /^[A-Za-z0-9_-]+\.html(#[A-Za-z0-9_-]*)?$/.test(n) ? n : "index.html"; })();
+fetch(BACKEND + "/api/session").then(r => { if(r.ok) location.replace(next); }).catch(() => {});
+$("f").onsubmit = async e => {
+  e.preventDefault();
+  const msg = $("msg"); msg.classList.add("hidden"); $("go").disabled = true;
+  try{
+    const r = await fetch(BACKEND + "/api/login", { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ password:$("pw").value }) });
+    if(r.ok){ const j0 = await r.json().catch(() => ({})); if(j0.token) KinAuth.set(j0.token); location.replace(next); return; }
+    const j = await r.json().catch(() => ({}));
+    msg.textContent = r.status === 429 ? (j.detail || "Too many tries. Wait a few minutes.") : "That password is not right.";
+  }catch(err){ msg.textContent = "The back-end is not reachable."; }
+  msg.classList.remove("hidden"); $("go").disabled = false; $("pw").select();
+};
+</script>
+</body>
+</html>

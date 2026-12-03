@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="config.js?v=1"></script>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KinTrack">
+<meta name="theme-color" content="#16A34A">
+<title>KinTrack — Location History</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
+<script>
+tailwind.config = { theme:{ extend:{
+  colors:{ bg:"#F6F8FA", panel:"#FFFFFF", "panel-2":"#F1F5F7", border:"#E3E8EC", ink:"#0F2A2E", muted:"#64748B", green:"#059669", amber:"#D97706", red:"#DC2626" },
+  fontFamily:{ body:["Inter"], mono:["JetBrains Mono"] }, spacing:{ "sidebar":"240px", "header":"56px" }
+}}};
+</script>
+<style>
+  html,body{ background:#F6F8FA; color:#0F2A2E; font-family:Inter,sans-serif; }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+  .panel{ background:#FFFFFF; border:1px solid #E3E8EC; }
+  .lab{ font-size:11px; letter-spacing:.06em; font-weight:700; text-transform:uppercase; }
+  .navlink{ display:flex; align-items:center; gap:12px; padding:11px 16px; color:#64748B; cursor:pointer; transition:.15s; border-left:2px solid transparent; text-decoration:none; }
+  .navlink:hover{ color:#0F2A2E; background:rgba(5,150,105,.05); }
+  .navlink.active{ color:#059669; border-left-color:#059669; background:rgba(5,150,105,.08); font-weight:600; }
+  .navlink.inert{ opacity:.55; cursor:default; } .navlink.inert:hover{ color:#64748B; background:transparent; }
+  .material-symbols-outlined{ font-size:20px; }
+  ::-webkit-scrollbar{ width:8px; } ::-webkit-scrollbar-thumb{ background:#E3E8EC; border-radius:4px; }
+  .leaflet-container{ font-family:Inter,sans-serif; background:#eef2f4; }
+  .rbtn{ border:1px solid #E3E8EC; background:#fff; border-radius:9999px; padding:5px 12px; font-size:12px; transition:.15s; }
+  .rbtn:hover{ border-color:#059669; color:#059669; }
+  .rbtn.on{ border-color:#059669; background:rgba(5,150,105,.1); color:#059669; font-weight:600; }
+  .rep-dot{ width:18px; height:18px; border-radius:50%; background:#2563EB; border:3px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  input[type=range]{ accent-color:#059669; }
+</style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+<!-- SIDEBAR -->
+<nav id="sidebar" class="fixed left-0 top-0 h-full w-sidebar panel border-r flex flex-col z-[1000] -translate-x-full md:translate-x-0 transition-transform duration-200">
+  <a href="index.html" class="px-4 py-4 border-b border-border flex items-center gap-3">
+    <div class="w-9 h-9 rounded-lg bg-green/10 border border-green/30 flex items-center justify-center">
+      <span class="material-symbols-outlined text-green" style="font-variation-settings:'FILL' 1;">family_home</span></div>
+    <div><h1 class="text-[19px] font-bold text-green leading-none">KinTrack</h1><p class="text-[12px] text-muted mt-1">Family Locator</p></div>
+  </a>
+  <div class="flex-1 py-2">
+    <a href="index.html" class="navlink"><span class="material-symbols-outlined">map</span>Live Map</a>
+    <a href="devices.html" class="navlink"><span class="material-symbols-outlined">share_location</span>Devices</a>
+    <a href="history.html" class="navlink active"><span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1;">history</span>Location History</a>
+    <a href="zones.html" class="navlink"><span class="material-symbols-outlined">shield</span>Safe Zones</a>
+    <a href="alerts.html" class="navlink"><span class="material-symbols-outlined">notifications_active</span>Alerts</a>
+    <a href="health.html" class="navlink"><span class="material-symbols-outlined">monitor_heart</span>Device Health</a>
+  </div>
+  <div class="border-t border-border py-2">
+    <div class="navlink inert"><span class="material-symbols-outlined">settings</span>Settings</div>
+    <div class="navlink inert"><span class="material-symbols-outlined">help</span>Support</div>
+  </div>
+</nav>
+
+<div id="backdrop" onclick="closeSidebar()" class="fixed inset-0 bg-black/30 z-[990] hidden"></div>
+<div class="flex-1 md:ml-sidebar flex flex-col h-screen min-w-0">
+  <header class="h-header panel border-b flex justify-between items-center px-4 shrink-0">
+    <div class="flex items-center gap-2">
+      <button onclick="openSidebar()" class="md:hidden text-muted hover:text-green"><span class="material-symbols-outlined">menu</span></button>
+      <h2 class="text-[16px] font-semibold">Location History</h2>
+    </div>
+    <div class="flex items-center gap-3 sm:gap-5 text-muted">
+      <span id="beStatus" class="hidden sm:inline-flex"></span>
+      <span class="hidden sm:inline-block text-[13px] border-l border-border pl-5">Parent account · <span class="text-ink">Family</span></span>
+    </div>
+  </header>
+
+  <div class="flex-1 overflow-y-auto p-4 sm:p-6">
+
+    <!-- filters -->
+    <div class="panel rounded-xl p-4 mb-4">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="block"><span class="lab text-muted block mb-1">Band</span>
+            <select id="dev" class="text-[13px] border border-border rounded-lg bg-white py-1.5 pl-3 pr-8 focus:ring-green focus:border-green"></select></label>
+          <div><span class="lab text-muted block mb-1">Period</span>
+            <div id="ranges" class="flex flex-wrap gap-2">
+              <button class="rbtn" data-r="1h">Last hour</button>
+              <button class="rbtn" data-r="today">Today</button>
+              <button class="rbtn" data-r="yesterday">Yesterday</button>
+              <button class="rbtn" data-r="7d">7 days</button>
+              <button class="rbtn" data-r="all">All</button>
+            </div></div>
+        </div>
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="block"><span class="lab text-muted block mb-1">From</span><input id="from" type="datetime-local" class="text-[12px] border border-border rounded-lg py-1.5 px-2 focus:ring-green focus:border-green"></label>
+          <label class="block"><span class="lab text-muted block mb-1">To</span><input id="to" type="datetime-local" class="text-[12px] border border-border rounded-lg py-1.5 px-2 focus:ring-green focus:border-green"></label>
+          <button id="go" class="text-[13px] text-white font-semibold bg-green rounded-lg px-4 py-2 hover:bg-green/90 transition">Show</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- stats -->
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
+      <div class="panel rounded-xl p-4"><div class="lab text-muted">Distance</div><div id="sDist" class="mono text-[22px] font-semibold mt-2">–</div></div>
+      <div class="panel rounded-xl p-4"><div class="lab text-muted">Time covered</div><div id="sDur" class="mono text-[22px] font-semibold mt-2">–</div></div>
+      <div class="panel rounded-xl p-4"><div class="lab text-muted">Average speed</div><div id="sAvg" class="mono text-[22px] font-semibold mt-2">–</div></div>
+      <div class="panel rounded-xl p-4"><div class="lab text-muted">Top speed</div><div id="sMax" class="mono text-[22px] font-semibold mt-2">–</div></div>
+      <div class="panel rounded-xl p-4 col-span-2 lg:col-span-1"><div class="lab text-muted">Stops</div><div id="sStops" class="mono text-[22px] font-semibold mt-2">–</div></div>
+    </div>
+
+    <!-- map + replay -->
+    <div class="panel rounded-xl overflow-hidden mb-4">
+      <div class="px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
+        <h3 class="text-[16px] font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-green">route</span>Route</h3>
+        <div class="flex flex-wrap items-center gap-4 text-[12px] text-muted">
+          <span class="flex items-center gap-2"><span>Earlier</span><span class="w-20 h-2 rounded" style="background:linear-gradient(90deg,#059669,#DC2626)"></span><span>Later</span></span>
+          <span class="flex items-center gap-1.5"><span class="inline-block w-4 border-t-2 border-dashed border-muted"></span>No GPS</span>
+          <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full bg-amber/70"></span>Stop</span>
+          <span class="flex items-center gap-1.5"><span class="inline-block w-3 h-3 rounded-full bg-red"></span>Warning</span>
+        </div>
+      </div>
+      <div class="relative">
+        <div id="map" class="h-[420px] md:h-[520px] w-full"></div>
+        <div id="empty" class="hidden absolute inset-0 z-[500] bg-white/80 flex items-center justify-center text-center text-[14px] text-muted px-6"></div>
+      </div>
+      <!-- replay -->
+      <div class="border-t border-border px-4 py-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <button id="play" class="w-10 h-10 rounded-full bg-green text-white flex items-center justify-center hover:bg-green/90 transition shrink-0"><span id="playIcon" class="material-symbols-outlined">play_arrow</span></button>
+          <select id="speed" class="text-[12px] border border-border rounded-lg bg-white py-1 pl-2 pr-7 focus:ring-green focus:border-green">
+            <option value="1">1x</option><option value="10">10x</option><option value="60" selected>60x</option><option value="300">300x</option><option value="1800">1800x</option>
+          </select>
+          <input id="slider" type="range" min="0" max="1" step="1" value="0" class="flex-1 min-w-[160px]">
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 mt-2 text-[12px]">
+          <span id="repTime" class="mono text-ink">–</span>
+          <span id="repWhere" class="text-muted">–</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- timeline -->
+    <div class="panel rounded-xl flex flex-col max-h-[460px] mb-6">
+      <div class="px-5 py-3 border-b border-border flex items-center justify-between">
+        <h3 class="text-[16px] font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-green">timeline</span>Timeline</h3>
+        <span id="evCount" class="lab text-muted"></span>
+      </div>
+      <ul id="events" class="overflow-y-auto divide-y divide-border"></ul>
+    </div>
+    <p class="text-[12px] text-muted mb-6 text-center">Positions come from the band's GPS and are stored by the back-end once a second. Map data © OpenStreetMap contributors.</p>
+  </div>
+</div>
+
+<script src="alerts.js?v=6"></script>
+<script>
+const $ = id => document.getElementById(id);
+const BACKEND = window.KIN_BACKEND;
+function openSidebar(){ $("sidebar").classList.remove("-translate-x-full"); $("backdrop").classList.remove("hidden"); }
+function closeSidebar(){ if(window.innerWidth<768){ $("sidebar").classList.add("-translate-x-full"); $("backdrop").classList.add("hidden"); } }
+
+const GAP_S = 90;          // a hole in the GPS data longer than this is drawn dashed and skipped in the replay
+const ICON = { enter:"login", leave:"logout", warn:"warning", info:"radio_button_checked" };
+const COLOR = { enter:"text-green", leave:"text-amber", warn:"text-red", info:"text-muted" };
+
+const bandName = id => (/^HUB-/.test(id) ? "Parent unit " : "Band ") + String(id).split("-").pop();
+const pad = n => String(n).padStart(2, "0");
+const fmtDT = t => new Date(t * 1000).toLocaleString([], { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit" });
+const fmtT  = t => new Date(t * 1000).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit", second:"2-digit" });
+const toLocalInput = t => { const d = new Date(t * 1000); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function fmtDur(s){ s = Math.round(s); const h = Math.floor(s/3600), m = Math.floor(s%3600/60); return h ? `${h} h ${m} min` : m ? `${m} min ${s%60} s` : `${s} s`; }
+function fmtDist(m){ return m >= 1000 ? (m/1000).toFixed(2) + " km" : Math.round(m) + " m"; }
+function hav(a, b){
+  const R = 6371000, r = Math.PI/180, dLa = (b[0]-a[0])*r, dLo = (b[1]-a[1])*r;
+  const x = Math.sin(dLa/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2;
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+function mix(f){   // green -> red by time
+  const a = [5,150,105], b = [220,38,38], c = a.map((v,i) => Math.round(v + (b[i]-v)*f));
+  return `rgb(${c[0]},${c[1]},${c[2]})`;
+}
+
+/* ---------- map ---------- */
+const map = L.map("map", { zoomControl:true, preferCanvas:true }).setView([43.797, -79.3488], 15);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:"© OpenStreetMap contributors" }).addTo(map);
+const zoneLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map), stopLayer = L.layerGroup().addTo(map), eventLayer = L.layerGroup().addTo(map);
+let replayMarker = null, ZONES = [];
+
+/* ---------- state ---------- */
+let pts = [], evs = [], t0 = 0, t1 = 0, tNow = 0, playing = false, lastFrame = 0, raf = 0;
+let range = { key:"today", since:0, until:0 };
+
+function zoneAt(p){ return ZONES.find(z => hav(p, [z.lat, z.lon]) <= z.r); }
+
+// position at time t: between two samples when they are close in time, otherwise the nearest one
+function positionAt(t){
+  if(!pts.length) return null;
+  let lo = 0, hi = pts.length - 1;
+  while(lo < hi){ const mid = (lo + hi) >> 1; if(pts[mid][0] < t) lo = mid + 1; else hi = mid; }
+  const b = pts[lo], a = pts[Math.max(0, lo - 1)];
+  if(lo === 0 || b[0] === a[0]) return { p:[b[1], b[2]], gap:false, i:lo };
+  const dt = b[0] - a[0];
+  if(dt > GAP_S){ const near = (t - a[0]) < (b[0] - t) ? a : b; return { p:[near[1], near[2]], gap:true, i:lo }; }
+  const f = (t - a[0]) / dt;
+  return { p:[a[1] + (b[1]-a[1])*f, a[2] + (b[2]-a[2])*f], gap:false, i:lo };
+}
+
+/* ---------- loading ---------- */
+function rangeFor(key){
+  const now = Date.now() / 1000, d = new Date(); d.setHours(0,0,0,0);
+  const midnight = d.getTime() / 1000;
+  switch(key){
+    case "1h": return [now - 3600, now];
+    case "today": return [midnight, now];
+    case "yesterday": return [midnight - 86400, midnight];
+    case "7d": return [now - 7*86400, now];
+    default: return [1, now];
+  }
+}
+function setRange(key){
+  range.key = key;
+  [range.since, range.until] = rangeFor(key);
+  document.querySelectorAll("#ranges .rbtn").forEach(b => b.classList.toggle("on", b.dataset.r === key));
+  $("from").value = key === "all" ? "" : toLocalInput(range.since);
+  $("to").value = toLocalInput(range.until);
+  load();
+}
+document.querySelectorAll("#ranges .rbtn").forEach(b => b.onclick = () => setRange(b.dataset.r));
+$("go").onclick = () => {
+  const f = $("from").value, t = $("to").value;
+  range.key = "custom";
+  range.since = f ? new Date(f).getTime() / 1000 : 1;
+  range.until = t ? new Date(t).getTime() / 1000 : Date.now() / 1000;
+  document.querySelectorAll("#ranges .rbtn").forEach(b => b.classList.remove("on"));
+  load();
+};
+$("dev").onchange = load;
+
+function showEmpty(text){ const e = $("empty"); if(text){ e.textContent = text; e.classList.remove("hidden"); } else e.classList.add("hidden"); }
+
+async function load(){
+  pause();
+  const id = $("dev").value;
+  if(!id){ showEmpty("No band has reported to the back-end yet."); return; }
+  routeLayer.clearLayers(); stopLayer.clearLayers(); eventLayer.clearLayers();
+  if(replayMarker){ map.removeLayer(replayMarker); replayMarker = null; }
+  let tr, ev;
+  try{
+    [tr, ev] = await Promise.all([
+      fetch(`${BACKEND}/api/devices/${id}/track?since=${range.since}&until=${range.until}&max_points=3000`).then(r => r.json()),
+      fetch(`${BACKEND}/api/events?device=${id}&since=${range.since}&limit=500`).then(r => r.json())]);
+  }catch(e){ showEmpty("The back-end is not reachable."); return; }
+  pts = tr.points || [];
+  evs = (ev || []).filter(e => e.ts <= range.until).sort((a, b) => a.ts - b.ts);
+  renderStats(tr.stats);
+  renderEvents();
+  if(pts.length < 2){
+    showEmpty(pts.length ? "Only one GPS point in this period." : "No GPS positions in this period. Try a longer period, or “All”.");
+    $("slider").disabled = true; $("play").disabled = true; $("repTime").textContent = "–"; $("repWhere").textContent = "–";
+    return;
+  }
+  showEmpty(null);
+  $("slider").disabled = false; $("play").disabled = false;
+  t0 = pts[0][0]; t1 = pts[pts.length - 1][0]; tNow = t0;
+  const sl = $("slider"); sl.min = Math.floor(t0); sl.max = Math.ceil(t1); sl.value = t0;
+  drawRoute(tr.stats);
+  replayMarker = L.marker(positionAt(t0).p, { icon:L.divIcon({ className:"", iconSize:[18,18], iconAnchor:[9,9], html:'<div class="rep-dot"></div>' }), zIndexOffset:1000 }).addTo(map);
+  map.fitBounds(L.latLngBounds(pts.map(p => [p[1], p[2]])).pad(0.2), { maxZoom:18 });
+  update();
+}
+
+function drawRoute(stats){
+  const span = Math.max(t1 - t0, 1);
+  for(let i = 1; i < pts.length; i++){
+    const a = pts[i-1], b = pts[i], gap = b[0] - a[0] > GAP_S;
+    L.polyline([[a[1], a[2]], [b[1], b[2]]], gap
+      ? { color:"#94A3B8", weight:2, dashArray:"4 6", opacity:.9 }
+      : { color:mix((b[0] - t0) / span), weight:4, opacity:.85 }).addTo(routeLayer);
+  }
+  const s = pts[0], e = pts[pts.length - 1];
+  L.circleMarker([s[1], s[2]], { radius:7, color:"#fff", weight:2, fillColor:"#059669", fillOpacity:1 }).bindTooltip("Start " + fmtDT(s[0])).addTo(routeLayer);
+  L.circleMarker([e[1], e[2]], { radius:7, color:"#fff", weight:2, fillColor:"#DC2626", fillOpacity:1 }).bindTooltip("End " + fmtDT(e[0])).addTo(routeLayer);
+  (stats.stops || []).forEach(st => {
+    const mins = (st.end - st.start) / 60;
+    L.circleMarker([st.lat, st.lon], { radius:Math.min(9 + Math.sqrt(mins) * 2, 24), color:"#D97706", weight:1.5, fillColor:"#D97706", fillOpacity:.3 })
+      .bindPopup(`<b>Stopped ${fmtDur(st.end - st.start)}</b><br>${fmtT(st.start)} – ${fmtT(st.end)}`).addTo(stopLayer);
+  });
+  evs.filter(e => e.level === "warn").forEach(e => {
+    const pos = positionAt(e.ts); if(!pos) return;
+    L.circleMarker(pos.p, { radius:6, color:"#fff", weight:2, fillColor:"#DC2626", fillOpacity:1 }).bindTooltip(`${fmtT(e.ts)} · ${e.text}`).addTo(eventLayer);
+  });
+}
+
+function renderStats(s){
+  const has = s && s.points > 1;
+  $("sDist").textContent = has ? fmtDist(s.distance_m) : "–";
+  $("sDur").textContent = has ? fmtDur(s.duration_s) : "–";
+  $("sAvg").textContent = has ? s.avg_kmh.toFixed(1) + " km/h" : "–";
+  $("sMax").textContent = has ? s.max_kmh.toFixed(1) + " km/h" : "–";
+  $("sStops").textContent = has ? (s.stops || []).length : "–";
+}
+
+function renderEvents(){
+  $("evCount").textContent = evs.length ? evs.length + " events" : "";
+  $("events").innerHTML = evs.slice().reverse().map(e => `
+    <li class="px-5 py-3 flex gap-3 items-start hover:bg-panel-2 cursor-pointer" onclick="seek(${e.ts})">
+      <span class="material-symbols-outlined ${COLOR[e.level] || COLOR.info} mt-0.5" style="font-size:18px;">${ICON[e.level] || ICON.info}</span>
+      <div class="flex-1 min-w-0">
+        <div class="text-[13px]">${String(e.text).replace(/</g, "&lt;")}</div>
+        <div class="mono text-[11px] text-muted mt-0.5">${fmtDT(e.ts)}</div>
+      </div>
+    </li>`).join("") || `<li class="px-5 py-6 text-[13px] text-muted">No events in this period.</li>`;
+}
+
+/* ---------- replay ---------- */
+function update(){
+  const pos = positionAt(tNow); if(!pos || !replayMarker) return;
+  replayMarker.setLatLng(pos.p);
+  $("slider").value = tNow;
+  $("repTime").textContent = fmtDT(tNow) + (pos.gap ? "  (no GPS)" : "");
+  const z = zoneAt(pos.p);
+  $("repWhere").textContent = pos.gap ? "Last known position" : z ? "At " + z.name : "Outside the safe zones";
+  if(!map.getBounds().contains(pos.p)) map.panTo(pos.p, { animate:true });
+}
+function seek(t){
+  if(pts.length < 2) return;
+  tNow = Math.min(Math.max(t, t0), t1);
+  update();
+  const pos = positionAt(tNow); if(pos) map.panTo(pos.p);
+  window.scrollTo(0, 0); document.querySelector(".overflow-y-auto").scrollTo({ top:0, behavior:"smooth" });
+}
+function frame(now){
+  if(!playing) return;
+  const dt = Math.min((now - lastFrame) / 1000, 0.25); lastFrame = now;
+  tNow += dt * Number($("speed").value);
+  // a hole in the data is skipped instead of waiting through it
+  const pos = positionAt(tNow);
+  if(pos && pos.gap){ const nxt = pts[pos.i]; if(nxt && nxt[0] > tNow) tNow = nxt[0]; }
+  if(tNow >= t1){ tNow = t1; update(); pause(); return; }
+  update();
+  raf = requestAnimationFrame(frame);
+}
+function play(){
+  if(pts.length < 2) return;
+  if(tNow >= t1) tNow = t0;
+  playing = true; lastFrame = performance.now(); $("playIcon").textContent = "pause";
+  raf = requestAnimationFrame(frame);
+}
+function pause(){ playing = false; cancelAnimationFrame(raf); $("playIcon").textContent = "play_arrow"; }
+$("play").onclick = () => playing ? pause() : play();
+$("slider").oninput = e => { tNow = Number(e.target.value); update(); };
+
+/* ---------- start ---------- */
+async function start(){
+  try{
+    const [live, seen, zones] = await Promise.all([fetch(`${BACKEND}/api/devices`).then(r => r.json()), fetch(`${BACKEND}/api/devices-seen`).then(r => r.json()), fetch(`${BACKEND}/api/zones`).then(r => r.json())]);
+    ZONES = zones;
+    zones.forEach(z => L.circle([z.lat, z.lon], { radius:z.r, color:"#059669", weight:1.5, fillColor:"#059669", fillOpacity:.07, dashArray:"4 4" })
+      .bindTooltip(z.name, { permanent:true, direction:"center", className:"!bg-white/80 !border-0 !shadow-none !text-[11px] !font-semibold !text-green" }).addTo(zoneLayer));
+    // everything that ever reported and has positions, not only what the back-end has heard since it started; bands first
+    const online = new Set(live.filter(d => d.online).map(d => d.id));
+    const list = seen.filter(d => d.fixes > 0).sort((a, b) => (/^HUB-/.test(a.id) - /^HUB-/.test(b.id)) || a.id.localeCompare(b.id));
+    $("dev").innerHTML = list.map(d => `<option value="${d.id}">${bandName(d.id)}${online.has(d.id) ? "" : " (offline)"}</option>`).join("");
+    if(!list.length) showEmpty("No device has stored any GPS position yet.");
+    $("beStatus").textContent = "Back-end live";
+    $("beStatus").className = "hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 text-green bg-green/10";
+  }catch(e){
+    $("beStatus").textContent = "Back-end offline";
+    $("beStatus").className = "hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 text-muted bg-panel-2";
+    showEmpty("The back-end is not reachable. Start it with run.sh and open this page from it.");
+    return;
+  }
+  setRange("today");
+}
+start();
+</script>
+</body>
+</html>
