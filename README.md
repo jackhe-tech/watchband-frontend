@@ -31,7 +31,7 @@ assets/           icons
 
 - The back-end address is set in `js/config.js` (`SUPABASE`). To try another back-end, open any page with `?backend=https://...` once.
 - Family sign-in: the password is checked by the back-end, which returns a token. The token is kept in the browser (`localStorage`, key `kintrackToken`) and sent as `Authorization: Bearer`.
-- Admin page: HTTP Basic with the admin password. It is kept for the browser tab only. Five wrong tries lock it for ten minutes.
+- Admin page: HTTP Basic with the admin password. It is kept for the browser tab only. Five wrong tries lock it for ten minutes. A device counts as online while the back-end heard it within 12 s (the parent unit, which posts every 3 s) or 25 s (a band, heard over LoRa about every 5 s), the same limits the back-end uses to log "lost connection"; up to three times that it shows as slow, then offline.
 - Live data: the pages poll `/api/live` every few seconds. The parent unit posts to the same back-end every 3 seconds.
 - No secret is stored in this repository. The only address in it is the public back-end URL.
 
