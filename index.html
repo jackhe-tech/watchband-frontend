@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script src="config.js?v=1"></script>
+<script src="js/config.js?v=1"></script>
 <meta charset="utf-8">
 <meta content="width=device-width, initial-scale=1.0" name="viewport">
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="KinTrack">
@@ -178,9 +178,9 @@ tailwind.config = { theme:{ extend:{
 <div id="errBar" class="hidden" style="position:fixed;left:0;right:0;top:0;z-index:9999;background:#B91C1C;color:#fff;font:12px monospace;padding:6px 12px"></div>
 <script>window.addEventListener("error", e => { const b = document.getElementById("errBar"); if(!b) return; b.classList.remove("hidden"); b.textContent = "Page error: " + e.message + " (" + (e.filename||"").split("/").pop() + ":" + e.lineno + ")  - press Cmd+Shift+R to reload; if it stays, send this line to the developer"; });</script>
 <script>window.KIN_NO_WS = true;   // this page listens to the back-end itself (tracker.js) and calls KinAlerts.raise()</script>
-<script src="alerts.js?v=6"></script>
-<script src="digest.js?v=1"></script>
-<script src="tracker.js?v=20261203a"></script>
+<script src="js/alerts.js?v=6"></script>
+<script src="js/digest.js?v=1"></script>
+<script src="js/tracker.js?v=20261203a"></script>
 <script>
 let selected = null;
 const feed = [];

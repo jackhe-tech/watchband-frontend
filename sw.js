@@ -11,8 +11,8 @@ self.addEventListener("push", e => {
     tag: d.tag || "kintrack",
     renotify: true,
     requireInteraction: true,
-    icon: "icon-192.png",
-    badge: "icon-192.png",
+    icon: "assets/icon-192.png",
+    badge: "assets/icon-192.png",
     vibrate: [300, 150, 300, 150, 600],
     data: { url: d.url || "alerts.html" }
   }));
