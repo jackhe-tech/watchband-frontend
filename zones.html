@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="config.js?v=1"></script>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KinTrack">
+<meta name="theme-color" content="#16A34A">
+<title>KinTrack — Safe Zones</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
+<script>
+tailwind.config = { theme:{ extend:{
+  colors:{ bg:"#F6F8FA", panel:"#FFFFFF", "panel-2":"#F1F5F7", border:"#E3E8EC", ink:"#0F2A2E", muted:"#64748B", green:"#059669", amber:"#D97706", red:"#DC2626" },
+  fontFamily:{ body:["Inter"], mono:["JetBrains Mono"] }, spacing:{ "sidebar":"240px", "header":"56px" }
+}}};
+</script>
+<style>
+  html,body{ background:#F6F8FA; color:#0F2A2E; font-family:Inter,sans-serif; }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+  .panel{ background:#FFFFFF; border:1px solid #E3E8EC; }
+  .lab{ font-size:11px; letter-spacing:.06em; font-weight:700; text-transform:uppercase; }
+  .navlink{ display:flex; align-items:center; gap:12px; padding:11px 16px; color:#64748B; cursor:pointer; transition:.15s; border-left:2px solid transparent; text-decoration:none; }
+  .navlink:hover{ color:#0F2A2E; background:rgba(5,150,105,.05); }
+  .navlink.active{ color:#059669; border-left-color:#059669; background:rgba(5,150,105,.08); font-weight:600; }
+  .navlink.inert{ opacity:.55; cursor:default; } .navlink.inert:hover{ color:#64748B; background:transparent; }
+  .material-symbols-outlined{ font-size:20px; }
+  ::-webkit-scrollbar{ width:8px; } ::-webkit-scrollbar-thumb{ background:#E3E8EC; border-radius:4px; }
+  .leaflet-container{ font-family:Inter,sans-serif; background:#eef2f4; cursor:crosshair; }
+  .zrow{ border:1px solid #E3E8EC; border-radius:12px; transition:.15s; cursor:pointer; }
+  .zrow:hover{ border-color:#cbd5dc; }
+  .zrow.sel{ border-color:#059669; background:rgba(5,150,105,.06); }
+  .pin{ width:30px; height:30px; border-radius:50%; border:3px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.25); display:flex; align-items:center; justify-content:center; color:#fff; font:700 10px 'JetBrains Mono',monospace; background:#2563EB; }
+  input[type=range]{ accent-color:#059669; }
+</style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+<nav id="sidebar" class="fixed left-0 top-0 h-full w-sidebar panel border-r flex flex-col z-[1000] -translate-x-full md:translate-x-0 transition-transform duration-200">
+  <a href="index.html" class="px-4 py-4 border-b border-border flex items-center gap-3">
+    <div class="w-9 h-9 rounded-lg bg-green/10 border border-green/30 flex items-center justify-center">
+      <span class="material-symbols-outlined text-green" style="font-variation-settings:'FILL' 1;">family_home</span></div>
+    <div><h1 class="text-[19px] font-bold text-green leading-none">KinTrack</h1><p class="text-[12px] text-muted mt-1">Family Locator</p></div>
+  </a>
+  <div class="flex-1 py-2">
+    <a href="index.html" class="navlink"><span class="material-symbols-outlined">map</span>Live Map</a>
+    <a href="devices.html" class="navlink"><span class="material-symbols-outlined">share_location</span>Devices</a>
+    <a href="history.html" class="navlink"><span class="material-symbols-outlined">history</span>Location History</a>
+    <a href="zones.html" class="navlink active"><span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1;">shield</span>Safe Zones</a>
+    <a href="alerts.html" class="navlink"><span class="material-symbols-outlined">notifications_active</span>Alerts</a>
+    <a href="health.html" class="navlink"><span class="material-symbols-outlined">monitor_heart</span>Device Health</a>
+  </div>
+  <div class="border-t border-border py-2">
+    <div class="navlink inert"><span class="material-symbols-outlined">settings</span>Settings</div>
+    <div class="navlink inert"><span class="material-symbols-outlined">help</span>Support</div>
+  </div>
+</nav>
+
+<div id="backdrop" onclick="closeSidebar()" class="fixed inset-0 bg-black/30 z-[990] hidden"></div>
+<div class="flex-1 md:ml-sidebar flex flex-col h-screen min-w-0">
+  <header class="h-header panel border-b flex justify-between items-center px-4 shrink-0">
+    <div class="flex items-center gap-2">
+      <button onclick="openSidebar()" class="md:hidden text-muted hover:text-green"><span class="material-symbols-outlined">menu</span></button>
+      <h2 class="text-[16px] font-semibold">Safe Zones</h2>
+    </div>
+    <div class="flex items-center gap-3 sm:gap-5 text-muted">
+      <span id="beStatus" class="hidden sm:inline-flex"></span>
+      <span class="hidden sm:inline-block text-[13px] border-l border-border pl-5">Parent account · <span class="text-ink">Family</span></span>
+    </div>
+  </header>
+
+  <div class="flex-1 overflow-y-auto p-4 sm:p-6">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+      <!-- map -->
+      <div class="lg:col-span-2 panel rounded-xl overflow-hidden">
+        <div class="px-5 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-[16px] font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-green">add_location_alt</span>Draw a zone</h3>
+          <span class="text-[12px] text-muted">Tap the map to place the centre, then set the size</span>
+        </div>
+        <div id="map" class="h-[420px] md:h-[560px] w-full"></div>
+      </div>
+
+      <!-- form + list -->
+      <div class="flex flex-col gap-4">
+        <div class="panel rounded-xl p-5">
+          <h3 id="formTitle" class="text-[16px] font-semibold mb-4">New safe zone</h3>
+          <label class="block mb-3"><span class="lab text-muted block mb-1">Name</span>
+            <input id="zName" maxlength="40" placeholder="e.g. Grandma's house" class="w-full text-[14px] border border-border rounded-lg py-2 px-3 focus:ring-green focus:border-green"></label>
+          <div class="mb-3">
+            <div class="flex items-center justify-between"><span class="lab text-muted">Radius</span><span class="mono text-[13px]"><span id="zRVal">200</span> m</span></div>
+            <input id="zR" type="range" min="30" max="2000" step="10" value="200" class="w-full mt-1">
+          </div>
+          <div class="text-[12px] text-muted mb-4"><span class="lab">Centre</span>
+            <div id="zPos" class="mono text-ink mt-1">not placed yet</div></div>
+          <div class="flex flex-wrap gap-2 mb-3">
+            <button id="useBand" class="text-[12px] border border-border rounded-lg px-3 py-1.5 hover:border-green hover:text-green transition flex items-center gap-1"><span class="material-symbols-outlined" style="font-size:16px;">my_location</span>Use a band's position</button>
+          </div>
+          <div class="flex gap-2">
+            <button id="zSave" class="flex-1 text-[14px] text-white font-semibold bg-green rounded-lg py-2 hover:bg-green/90 transition">Add zone</button>
+            <button id="zCancel" class="hidden text-[14px] border border-border rounded-lg px-4 py-2 hover:border-green transition">Cancel</button>
+          </div>
+          <div id="zMsg" class="text-[12px] mt-3 hidden"></div>
+        </div>
+
+        <div class="panel rounded-xl flex flex-col">
+          <div class="px-5 py-3 border-b border-border flex items-center justify-between">
+            <h3 class="text-[16px] font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-green">shield</span>Your zones</h3>
+            <span id="zCount" class="lab text-muted"></span>
+          </div>
+          <div id="zList" class="p-3 flex flex-col gap-2 max-h-[420px] overflow-y-auto"></div>
+        </div>
+
+        <!-- schedules: "on these days, between these times, the band should be in this zone" -->
+        <div class="panel rounded-xl flex flex-col">
+          <div class="px-5 py-3 border-b border-border">
+            <h3 class="text-[16px] font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-green">schedule</span>Schedules</h3>
+            <p class="text-[12px] text-muted mt-1">Get an alert when a band is not where it should be at a given time, for example at school on weekdays.</p>
+          </div>
+          <div id="ruleList" class="p-3 flex flex-col gap-2"></div>
+          <div class="px-5 pb-5 pt-2 border-t border-border">
+            <div class="lab text-muted mb-2">New schedule</div>
+            <label class="block mb-3"><span class="text-[12px] text-muted block mb-1">The band should be at</span>
+              <select id="rZone" class="w-full text-[14px] border border-border rounded-lg bg-white py-2 px-3 focus:ring-green focus:border-green"></select></label>
+            <div id="rDays" class="flex flex-wrap gap-1.5 mb-3"></div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+              <label class="block"><span class="text-[12px] text-muted block mb-1">From</span><input id="rFrom" type="time" value="08:30" class="w-full text-[14px] border border-border rounded-lg py-2 px-3 focus:ring-green focus:border-green"></label>
+              <label class="block"><span class="text-[12px] text-muted block mb-1">Until</span><input id="rTo" type="time" value="15:00" class="w-full text-[14px] border border-border rounded-lg py-2 px-3 focus:ring-green focus:border-green"></label>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-3">
+              <label class="block"><span class="text-[12px] text-muted block mb-1">Band</span><select id="rDev" class="w-full text-[14px] border border-border rounded-lg bg-white py-2 px-3 focus:ring-green focus:border-green"></select></label>
+              <label class="block"><span class="text-[12px] text-muted block mb-1">Alert after (min)</span><input id="rGrace" type="number" min="0" max="180" value="15" class="w-full text-[14px] border border-border rounded-lg py-2 px-3 focus:ring-green focus:border-green"></label>
+            </div>
+            <button id="rAdd" class="w-full text-[14px] text-white font-semibold bg-green rounded-lg py-2 hover:bg-green/90 transition">Add schedule</button>
+            <div id="rMsg" class="text-[12px] mt-3 hidden"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="text-[12px] text-muted my-6 text-center">A band that leaves every zone raises an alert; entering and leaving a zone appears in the activity list. Map data © OpenStreetMap contributors.</p>
+  </div>
+</div>
+
+<script src="alerts.js?v=6"></script>
+<script>
+const $ = id => document.getElementById(id);
+const BACKEND = window.KIN_BACKEND;
+function openSidebar(){ $("sidebar").classList.remove("-translate-x-full"); $("backdrop").classList.remove("hidden"); }
+function closeSidebar(){ if(window.innerWidth<768){ $("sidebar").classList.add("-translate-x-full"); $("backdrop").classList.add("hidden"); } }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+const map = L.map("map", { zoomControl:true }).setView([43.797, -79.3488], 15);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom:19, attribution:"© OpenStreetMap contributors" }).addTo(map);
+const savedLayer = L.layerGroup().addTo(map);
+let draft = null;          // the circle being drawn / edited
+let zones = [], editing = null;   // editing = id of the zone being changed, null for a new one
+
+function msg(text, ok){ const m = $("zMsg"); m.textContent = text || ""; m.className = "text-[12px] mt-3 " + (text ? (ok ? "text-green" : "text-red") : "hidden"); }
+function fmtPos(p){ return p ? `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}` : "not placed yet"; }
+
+/* ---------- the circle being drawn ---------- */
+function setDraft(lat, lng){
+  const r = Number($("zR").value);
+  if(!draft){
+    draft = L.circle([lat, lng], { radius:r, color:"#2563EB", weight:2, fillColor:"#2563EB", fillOpacity:.15 }).addTo(map);
+    const pin = L.marker([lat, lng], { draggable:true, icon:L.divIcon({ className:"", iconSize:[30,30], iconAnchor:[15,15], html:'<div class="pin">+</div>' }) }).addTo(map);
+    pin.on("drag", e => { draft.setLatLng(e.latlng); $("zPos").textContent = fmtPos(e.latlng); });
+    draft._pin = pin;
+  }else{
+    draft.setLatLng([lat, lng]); draft._pin.setLatLng([lat, lng]);
+  }
+  $("zPos").textContent = fmtPos({ lat, lng });
+}
+function clearDraft(){ if(draft){ map.removeLayer(draft._pin); map.removeLayer(draft); draft = null; } $("zPos").textContent = "not placed yet"; }
+map.on("click", e => setDraft(e.latlng.lat, e.latlng.lng));
+$("zR").oninput = () => { $("zRVal").textContent = $("zR").value; if(draft) draft.setRadius(Number($("zR").value)); };
+
+/* ---------- list ---------- */
+function drawSaved(){
+  savedLayer.clearLayers();
+  zones.forEach(z => {
+    L.circle([z.lat, z.lon], { radius:z.r, color:"#059669", weight:z.id === editing ? 0 : 1.5, fillColor:"#059669", fillOpacity:z.id === editing ? 0 : .1, dashArray:"4 4", interactive:false })
+      .bindTooltip(z.name, { permanent:true, direction:"center", className:"!bg-white/80 !border-0 !shadow-none !text-[11px] !font-semibold !text-green" }).addTo(savedLayer);
+  });
+}
+function renderList(){
+  $("zCount").textContent = zones.length + (zones.length === 1 ? " zone" : " zones");
+  $("zList").innerHTML = zones.map(z => `
+    <div class="zrow ${z.id === editing ? "sel" : ""} px-4 py-3 flex items-center gap-3" onclick="edit('${z.id}')">
+      <span class="material-symbols-outlined text-green">shield</span>
+      <div class="flex-1 min-w-0"><div class="text-[14px] font-semibold truncate">${esc(z.name)}</div><div class="mono text-[11px] text-muted">${z.r} m · ${z.lat.toFixed(4)}, ${z.lon.toFixed(4)}</div></div>
+      <button title="Delete" class="text-muted hover:text-red" onclick="event.stopPropagation(); remove('${z.id}')"><span class="material-symbols-outlined">delete</span></button>
+    </div>`).join("") || `<div class="text-[13px] text-muted px-2 py-4">No zones yet. Tap the map to add one.</div>`;
+  drawSaved();
+}
+
+/* ---------- edit / add ---------- */
+function resetForm(){
+  editing = null; clearDraft();
+  $("formTitle").textContent = "New safe zone"; $("zSave").textContent = "Add zone"; $("zCancel").classList.add("hidden");
+  $("zName").value = ""; $("zR").value = 200; $("zRVal").textContent = 200; msg("");
+  renderList();
+}
+function edit(id){
+  const z = zones.find(x => x.id === id); if(!z) return;
+  editing = id; clearDraft();
+  $("zName").value = z.name; $("zR").value = Math.min(Math.max(z.r, 30), 2000); $("zRVal").textContent = z.r;
+  setDraft(z.lat, z.lon); draft.setRadius(z.r);
+  $("formTitle").textContent = "Edit zone"; $("zSave").textContent = "Save changes"; $("zCancel").classList.remove("hidden"); msg("");
+  map.fitBounds(draft.getBounds().pad(0.3));
+  renderList();
+}
+$("zCancel").onclick = resetForm;
+
+async function api(method, path, body){
+  const r = await fetch(BACKEND + path, { method, headers:{ "Content-Type":"application/json" }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "could not save");
+  return j;
+}
+$("zSave").onclick = async () => {
+  const name = $("zName").value.trim();
+  if(!name){ msg("Give the zone a name.", false); return; }
+  if(!draft){ msg("Tap the map to place the centre first.", false); return; }
+  const c = draft.getLatLng(), body = { name, lat:c.lat, lon:c.lng, r:Number($("zR").value) };
+  try{
+    if(editing) await api("PUT", "/api/zones/" + editing, body); else await api("POST", "/api/zones", body);
+    await reload(); resetForm(); msg(editing ? "Saved." : "Zone added.", true);
+  }catch(e){ msg(e.message, false); }
+};
+async function remove(id){
+  const z = zones.find(x => x.id === id);
+  if(!confirm(`Delete the zone "${z ? z.name : id}"?`)) return;
+  try{ await api("DELETE", "/api/zones/" + id); if(editing === id) resetForm(); await reload(); }catch(e){ msg(e.message, false); }
+}
+$("useBand").onclick = async () => {
+  try{
+    const devs = (await fetch(BACKEND + "/api/devices").then(r => r.json())).filter(d => d.lat != null && d.fix);
+    if(!devs.length){ msg("No band has a GPS position right now.", false); return; }
+    const d = devs[0];
+    setDraft(d.lat, d.lon); map.setView([d.lat, d.lon], 17);
+    msg(`Centre set to where ${"Band " + String(d.id).split("-").pop()} is now.`, true);
+  }catch(e){ msg("The back-end is not reachable.", false); }
+};
+
+async function reload(){
+  zones = await fetch(BACKEND + "/api/zones").then(r => r.json());
+  zones.sort((a, b) => a.name.localeCompare(b.name));
+  renderList();
+  await loadRules();
+}
+
+/* ---------- schedules ---------- */
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+let rules = [], pickedDays = new Set([0, 1, 2, 3, 4]), bandOptions = [];
+const bandLabel = id => id === "*" ? "all bands" : (/^HUB-/.test(id) ? "Parent unit " : "Band ") + String(id).split("-").pop();
+function daysText(csv){
+  const d = csv.split(",").map(Number).sort();
+  const key = d.join("");
+  if(key === "0123456") return "Every day";
+  if(key === "01234") return "Mon–Fri";
+  if(key === "56") return "Weekends";
+  return d.map(i => DAY_NAMES[i]).join(", ");
+}
+function rmsg(text, ok){ const m = $("rMsg"); m.textContent = text || ""; m.className = "text-[12px] mt-3 " + (text ? (ok ? "text-green" : "text-red") : "hidden"); }
+function renderRuleForm(){
+  const keep = $("rZone").value;
+  $("rZone").innerHTML = zones.map(z => `<option value="${z.id}">${esc(z.name)}</option>`).join("") || `<option value="">(draw a zone first)</option>`;
+  if(keep && zones.some(z => z.id === keep)) $("rZone").value = keep;
+  $("rDev").innerHTML = `<option value="*">All bands</option>` + bandOptions.map(id => `<option value="${id}">${bandLabel(id)}</option>`).join("");
+  $("rDays").innerHTML = DAY_NAMES.map((n, i) => `<button type="button" data-d="${i}" style="border:1px solid ${pickedDays.has(i) ? "#059669" : "#E3E8EC"};border-radius:9999px;padding:4px 10px;font-size:12px;${pickedDays.has(i) ? "background:rgba(5,150,105,.1);color:#059669;font-weight:600;" : "background:#fff;"}">${n}</button>`).join("");
+  $("rDays").querySelectorAll("button").forEach(b => b.onclick = () => { const i = Number(b.dataset.d); pickedDays.has(i) ? pickedDays.delete(i) : pickedDays.add(i); renderRuleForm(); });
+}
+function renderRules(){
+  $("ruleList").innerHTML = rules.map(r => {
+    const z = zones.find(x => x.id === r.zone_id);
+    return `<div class="zrow px-4 py-3 flex items-center gap-3" style="${r.enabled ? "" : "opacity:.55;"}">
+      <span class="material-symbols-outlined text-green">event_available</span>
+      <div class="flex-1 min-w-0"><div class="text-[14px] font-semibold">${daysText(r.days)} ${r.t_start}–${r.t_end}</div>
+        <div class="text-[12px] text-muted">${bandLabel(r.device_id)} at ${esc(z ? z.name : "?")} · alert after ${r.grace_min} min</div></div>
+      <button title="${r.enabled ? "Pause" : "Turn on"}" class="text-muted hover:text-green" onclick="toggleRule('${r.id}')"><span class="material-symbols-outlined">${r.enabled ? "pause_circle" : "play_circle"}</span></button>
+      <button title="Delete" class="text-muted hover:text-red" onclick="removeRule('${r.id}')"><span class="material-symbols-outlined">delete</span></button>
+    </div>`; }).join("") || `<div class="text-[13px] text-muted px-2 py-3">No schedules yet.</div>`;
+  renderRuleForm();
+}
+async function loadRules(){
+  try{
+    rules = await fetch(BACKEND + "/api/rules").then(r => r.json());
+    const seen = await fetch(BACKEND + "/api/devices-seen").then(r => r.json());
+    bandOptions = seen.filter(d => !/^HUB-/.test(d.id)).map(d => d.id);
+  }catch(e){}
+  renderRules();
+}
+async function toggleRule(id){
+  const r = rules.find(x => x.id === id); if(!r) return;
+  try{ await api("PUT", "/api/rules/" + id, { ...r, days: r.days.split(",").map(Number), enabled: !r.enabled }); await loadRules(); }catch(e){ rmsg(e.message, false); }
+}
+async function removeRule(id){
+  if(!confirm("Delete this schedule?")) return;
+  try{ await api("DELETE", "/api/rules/" + id); await loadRules(); }catch(e){ rmsg(e.message, false); }
+}
+$("rAdd").onclick = async () => {
+  if(!$("rZone").value){ rmsg("Draw a zone first.", false); return; }
+  if(!pickedDays.size){ rmsg("Pick at least one day.", false); return; }
+  try{
+    await api("POST", "/api/rules", { zone_id:$("rZone").value, device_id:$("rDev").value, days:[...pickedDays].sort(), t_start:$("rFrom").value, t_end:$("rTo").value, grace_min:Number($("rGrace").value || 0) });
+    await loadRules(); rmsg("Schedule added.", true);
+  }catch(e){ rmsg(e.message, false); }
+};
+(async () => {
+  try{
+    await reload();
+    $("beStatus").textContent = "Back-end live";
+    $("beStatus").className = "hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 text-green bg-green/10";
+    if(zones.length) map.fitBounds(L.latLngBounds(zones.map(z => [z.lat, z.lon])).pad(0.5), { maxZoom:16 });
+  }catch(e){
+    $("beStatus").textContent = "Back-end offline";
+    $("beStatus").className = "hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 text-muted bg-panel-2";
+    $("zList").innerHTML = `<div class="text-[13px] text-muted px-2 py-4">The back-end is not reachable. Start it with run.sh and open this page from it.</div>`;
+  }
+})();
+</script>
+</body>
+</html>

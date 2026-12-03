@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="config.js?v=1"></script>
+<meta charset="utf-8">
+<meta content="width=device-width, initial-scale=1.0" name="viewport">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KinTrack">
+<meta name="theme-color" content="#16A34A">
+<title>KinTrack — Alerts</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block" rel="stylesheet">
+<script>
+tailwind.config = { theme:{ extend:{
+  colors:{ bg:"#F6F8FA", panel:"#FFFFFF", "panel-2":"#F1F5F7", border:"#E3E8EC", ink:"#0F2A2E", muted:"#64748B", green:"#059669", amber:"#D97706", red:"#DC2626" },
+  fontFamily:{ body:["Inter"], mono:["JetBrains Mono"] }, spacing:{ "sidebar":"240px", "header":"56px" }
+}}};
+</script>
+<style>
+  html,body{ background:#F6F8FA; color:#0F2A2E; font-family:Inter,sans-serif; }
+  .mono{ font-family:'JetBrains Mono',monospace; }
+  .panel{ background:#FFFFFF; border:1px solid #E3E8EC; }
+  .lab{ font-size:11px; letter-spacing:.06em; font-weight:700; text-transform:uppercase; }
+  .navlink{ display:flex; align-items:center; gap:12px; padding:11px 16px; color:#64748B; cursor:pointer; transition:.15s; border-left:2px solid transparent; text-decoration:none; }
+  .navlink:hover{ color:#0F2A2E; background:rgba(5,150,105,.05); }
+  .navlink.active{ color:#059669; border-left-color:#059669; background:rgba(5,150,105,.08); font-weight:600; }
+  .navlink.inert{ opacity:.55; cursor:default; } .navlink.inert:hover{ color:#64748B; background:transparent; }
+  .material-symbols-outlined{ font-size:20px; }
+  ::-webkit-scrollbar{ width:8px; } ::-webkit-scrollbar-thumb{ background:#E3E8EC; border-radius:4px; }
+  .rbtn{ border:1px solid #E3E8EC; background:#fff; border-radius:9999px; padding:5px 12px; font-size:12px; transition:.15s; }
+  .rbtn:hover{ border-color:#059669; color:#059669; }
+  .rbtn.on{ border-color:#059669; background:rgba(5,150,105,.1); color:#059669; font-weight:600; }
+  .abtn{ border:1px solid #E3E8EC; border-radius:8px; padding:5px 12px; font-size:12px; background:#fff; transition:.15s; display:inline-flex; align-items:center; gap:4px; }
+  .abtn:hover{ border-color:#059669; color:#059669; }
+  .abtn.red{ background:#DC2626; border-color:#DC2626; color:#fff; font-weight:600; }
+  .abtn.red:hover{ background:#b91c1c; color:#fff; }
+</style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+<nav id="sidebar" class="fixed left-0 top-0 h-full w-sidebar panel border-r flex flex-col z-[1000] -translate-x-full md:translate-x-0 transition-transform duration-200">
+  <a href="index.html" class="px-4 py-4 border-b border-border flex items-center gap-3">
+    <div class="w-9 h-9 rounded-lg bg-green/10 border border-green/30 flex items-center justify-center">
+      <span class="material-symbols-outlined text-green" style="font-variation-settings:'FILL' 1;">family_home</span></div>
+    <div><h1 class="text-[19px] font-bold text-green leading-none">KinTrack</h1><p class="text-[12px] text-muted mt-1">Family Locator</p></div>
+  </a>
+  <div class="flex-1 py-2">
+    <a href="index.html" class="navlink"><span class="material-symbols-outlined">map</span>Live Map</a>
+    <a href="devices.html" class="navlink"><span class="material-symbols-outlined">share_location</span>Devices</a>
+    <a href="history.html" class="navlink"><span class="material-symbols-outlined">history</span>Location History</a>
+    <a href="zones.html" class="navlink"><span class="material-symbols-outlined">shield</span>Safe Zones</a>
+    <a href="alerts.html" class="navlink active"><span class="material-symbols-outlined" style="font-variation-settings:'FILL' 1;">notifications_active</span>Alerts<span id="navBadge" class="hidden ml-auto text-[11px] font-bold text-white bg-red rounded-full px-2 py-0.5"></span></a>
+    <a href="health.html" class="navlink"><span class="material-symbols-outlined">monitor_heart</span>Device Health</a>
+  </div>
+  <div class="border-t border-border py-2">
+    <div class="navlink inert"><span class="material-symbols-outlined">settings</span>Settings</div>
+    <div class="navlink inert"><span class="material-symbols-outlined">help</span>Support</div>
+  </div>
+</nav>
+
+<div id="backdrop" onclick="closeSidebar()" class="fixed inset-0 bg-black/30 z-[990] hidden"></div>
+<div class="flex-1 md:ml-sidebar flex flex-col h-screen min-w-0">
+  <header class="h-header panel border-b flex justify-between items-center px-4 shrink-0">
+    <div class="flex items-center gap-2">
+      <button onclick="openSidebar()" class="md:hidden text-muted hover:text-green"><span class="material-symbols-outlined">menu</span></button>
+      <h2 class="text-[16px] font-semibold">Alerts</h2>
+    </div>
+    <div class="flex items-center gap-3 sm:gap-5 text-muted">
+      <span id="beStatus" class="hidden sm:inline-flex"></span>
+      <span class="hidden sm:inline-block text-[13px] border-l border-border pl-5">Parent account · <span class="text-ink">Family</span></span>
+    </div>
+  </header>
+
+  <div class="flex-1 overflow-y-auto p-4 sm:p-6">
+
+    <!-- summary -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+      <div class="panel rounded-xl p-4"><div class="lab text-muted">Active now</div><div id="kActive" class="mono text-[24px] font-semibold mt-2">–</div></div>
+      <div class="panel rounded-xl p-4"><div class="lab text-muted">Last 24 hours</div><div id="k24" class="mono text-[24px] font-semibold mt-2">–</div></div>
+      <div class="panel rounded-xl p-4"><div class="lab text-muted">Last 7 days</div><div id="k7" class="mono text-[24px] font-semibold mt-2">–</div></div>
+      <div class="panel rounded-xl p-4"><div class="lab text-muted">Most common</div><div id="kTop" class="text-[16px] font-semibold mt-2">–</div></div>
+    </div>
+
+    <!-- active now -->
+    <div class="panel rounded-xl mb-4">
+      <div class="px-5 py-3 border-b border-border flex items-center justify-between">
+        <h3 class="text-[16px] font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-red">warning</span>Active now</h3>
+        <span class="text-[12px] text-muted">Updates every 3 seconds</span>
+      </div>
+      <div id="active" class="divide-y divide-border"></div>
+    </div>
+
+    <!-- notifications on this phone -->
+    <div class="panel rounded-xl p-4 mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-start gap-3">
+        <span class="material-symbols-outlined text-green mt-0.5">notifications</span>
+        <div><div class="text-[14px] font-semibold">Alerts on this phone</div>
+          <div id="notiState" class="text-[12px] text-muted mt-0.5"></div></div>
+      </div>
+      <div class="flex gap-2"><button id="notiBtn" class="abtn">Turn on</button></div>
+    </div>
+
+    <!-- history -->
+    <div class="panel rounded-xl flex flex-col mb-6">
+      <div class="px-5 py-3 border-b border-border flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <h3 class="text-[16px] font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-green">list_alt</span>Alert history</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="dev" class="text-[12px] border border-border rounded-lg bg-white py-1 pl-2 pr-7 focus:ring-green focus:border-green"><option value="">All bands</option></select>
+          <div id="periods" class="flex gap-2">
+            <button class="rbtn" data-h="24">24 h</button><button class="rbtn" data-h="168">7 days</button><button class="rbtn" data-h="720">30 days</button><button class="rbtn" data-h="0">All</button>
+          </div>
+        </div>
+      </div>
+      <div class="px-5 py-3 border-b border-border flex flex-wrap items-center gap-2" id="types"></div>
+      <div class="px-5 py-2 border-b border-border"><label class="flex items-center gap-2 text-[12px] text-muted cursor-pointer"><input id="other" type="checkbox" class="rounded text-green focus:ring-green">Also show other activity (zone changes, commands, bands coming online)</label></div>
+      <ul id="list" class="divide-y divide-border max-h-[560px] overflow-y-auto"></ul>
+    </div>
+  </div>
+</div>
+
+<script src="alerts.js?v=6"></script>
+<script>
+const $ = id => document.getElementById(id);
+const BACKEND = window.KIN_BACKEND;
+function openSidebar(){ $("sidebar").classList.remove("-translate-x-full"); $("backdrop").classList.remove("hidden"); }
+function closeSidebar(){ if(window.innerWidth<768){ $("sidebar").classList.add("-translate-x-full"); $("backdrop").classList.add("hidden"); } }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const bandName = id => (/^HUB-/.test(id) ? "Parent unit " : "Band ") + String(id).split("-").pop();
+const fmtDT = t => new Date(t * 1000).toLocaleString([], { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit" });
+function ago(t){ const s = Math.max(0, Date.now()/1000 - t); return s < 60 ? "just now" : s < 3600 ? Math.floor(s/60) + " min ago" : s < 86400 ? Math.floor(s/3600) + " h ago" : Math.floor(s/86400) + " d ago"; }
+
+// what each kind of warning is called and drawn as
+const KINDS = {
+  tamper:      { label:"Strap tamper",  icon:"link_off" },
+  alert:       { label:"Alarm",         icon:"campaign" },
+  sos:         { label:"SOS",           icon:"sos" },
+  outside:     { label:"Outside zones", icon:"wrong_location" },
+  low_battery: { label:"Low battery",   icon:"battery_alert" },
+  offline:     { label:"Offline",       icon:"cloud_off" },
+  far:         { label:"Too far",       icon:"social_distance" },
+  rule:        { label:"Schedule",      icon:"schedule" },
+  fast:        { label:"Fast movement", icon:"directions_car" },
+  still:       { label:"Not moving",    icon:"hourglass_top" },
+};
+const WARN = new Set(Object.keys(KINDS));
+
+/* ---------- state ---------- */
+let hours = 168, typeOn = new Set(Object.keys(KINDS)), events = [];
+
+/* ---------- active now (from the live device state) ---------- */
+function activeOf(d){
+  const a = [];
+  if(!d.online) a.push({ icon:"cloud_off", text:"Offline: the band has not reported for a while", since:d.last_seen });
+  if(d.online && d.state === "alert") a.push({ icon:"campaign", text:"Alarm is sounding on the band", alarm:true });
+  if(d.online && d.fix && !d.zone) a.push({ icon:"wrong_location", text:"Outside all safe zones" });
+  if(d.battery != null && d.battery < 20) a.push({ icon:"battery_alert", text:`Low battery (${Math.round(d.battery)}%)` });
+  return a;
+}
+async function refreshActive(){
+  let devs;
+  try{ devs = (await fetch(BACKEND + "/api/devices").then(r => r.json())).filter(d => d.role !== "parent"); }
+  catch(e){ $("active").innerHTML = `<div class="px-5 py-6 text-[13px] text-muted">The back-end is not reachable. Start it with run.sh and open this page from it.</div>`; setBadge(false); return; }
+  setBadge(true);
+  const rows = [];
+  devs.forEach(d => activeOf(d).forEach(a => rows.push({ d, a })));
+  $("kActive").textContent = rows.length;
+  $("kActive").className = "mono text-[24px] font-semibold mt-2 " + (rows.length ? "text-red" : "text-green");
+  const nav = $("navBadge"); nav.textContent = rows.length; nav.classList.toggle("hidden", !rows.length);
+  $("active").innerHTML = rows.map(({ d, a }) => `
+    <div class="px-5 py-3 flex flex-wrap items-center gap-3">
+      <span class="material-symbols-outlined text-red">${a.icon}</span>
+      <div class="flex-1 min-w-[180px]"><div class="text-[14px]"><span class="font-semibold">${esc(bandName(d.id))}</span>: ${esc(a.text)}</div>
+        <div class="text-[11px] text-muted mt-0.5">${a.since ? "Last heard " + ago(a.since) : "Now"}</div></div>
+      <div class="flex gap-2">
+        ${a.alarm ? `<button class="abtn red" onclick="send('${d.id}','CLEAR')"><span class="material-symbols-outlined" style="font-size:16px;">check</span>Clear alarm</button>` : ""}
+        ${d.online ? `<button class="abtn" onclick="send('${d.id}','FIND')"><span class="material-symbols-outlined" style="font-size:16px;">notifications_active</span>Find band</button>` : ""}
+        <a class="abtn" href="index.html#${d.id}"><span class="material-symbols-outlined" style="font-size:16px;">map</span>Map</a>
+      </div>
+    </div>`).join("") || `<div class="px-5 py-6 text-[14px] text-green flex items-center gap-2"><span class="material-symbols-outlined">verified</span>All clear: no active alerts.</div>`;
+  // fill the band filter once, with everything that ever reported (not only what the back-end has heard since it started)
+  const sel = $("dev");
+  if(sel.options.length <= 1){
+    try{ (await fetch(BACKEND + "/api/devices-seen").then(r => r.json())).forEach(d => sel.add(new Option(bandName(d.id), d.id))); }
+    catch(e){ devs.forEach(d => sel.add(new Option(bandName(d.id), d.id))); }
+  }
+}
+async function send(id, cmd){
+  try{
+    const r = await fetch(`${BACKEND}/api/devices/${id}/command`, { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify({ cmd }) });
+    if(!r.ok){ const j = await r.json().catch(() => ({})); alert("Could not reach the band: " + (j.detail || r.status)); }
+  }catch(e){ alert("The back-end is not reachable."); }
+  refreshActive(); loadHistory();
+}
+function setBadge(ok){
+  $("beStatus").textContent = ok ? "Back-end live" : "Back-end offline";
+  $("beStatus").className = "hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold rounded-full px-2.5 py-1 " + (ok ? "text-green bg-green/10" : "text-muted bg-panel-2");
+}
+
+/* ---------- history ---------- */
+function renderTypes(counts){
+  $("types").innerHTML = Object.entries(KINDS).map(([k, v]) =>
+    `<button class="rbtn ${typeOn.has(k) ? "on" : ""}" data-k="${k}"><span class="material-symbols-outlined align-middle" style="font-size:14px;">${v.icon}</span> ${v.label}${counts[k] ? ` · ${counts[k]}` : ""}</button>`).join("");
+  document.querySelectorAll("#types .rbtn").forEach(b => b.onclick = () => { typeOn.has(b.dataset.k) ? typeOn.delete(b.dataset.k) : typeOn.add(b.dataset.k); renderList(); });
+}
+function renderList(){
+  const showOther = $("other").checked;
+  const counts = {};
+  events.forEach(e => { if(WARN.has(e.kind)) counts[e.kind] = (counts[e.kind] || 0) + 1; });
+  renderTypes(counts);
+  const rows = events.filter(e => WARN.has(e.kind) ? typeOn.has(e.kind) : showOther).slice().reverse();
+  $("list").innerHTML = rows.map(e => {
+    const k = KINDS[e.kind], warn = !!k;
+    return `<li class="px-5 py-3 flex gap-3 items-start">
+      <span class="material-symbols-outlined ${warn ? "text-red" : "text-muted"} mt-0.5" style="font-size:18px;">${k ? k.icon : "radio_button_checked"}</span>
+      <div class="flex-1 min-w-0">
+        <div class="text-[13px]"><span class="font-semibold">${esc(bandName(e.device_id))}</span> ${esc(e.text)}</div>
+        <div class="mono text-[11px] text-muted mt-0.5">${fmtDT(e.ts)} · ${ago(e.ts)}</div>
+      </div>
+      ${warn ? `<span class="text-[11px] font-semibold rounded-full px-2 py-0.5 text-red bg-red/10 shrink-0">${k.label}</span>` : ""}
+    </li>`; }).join("") || `<li class="px-5 py-8 text-[13px] text-muted text-center">No alerts in this period.</li>`;
+}
+async function loadHistory(){
+  const dev = $("dev").value;
+  const since = hours ? Date.now() / 1000 - hours * 3600 : 1;
+  try{
+    events = (await fetch(`${BACKEND}/api/events?limit=500&since=${since}${dev ? "&device=" + encodeURIComponent(dev) : ""}`).then(r => r.json())).sort((a, b) => a.ts - b.ts);
+    // the counters ignore the filters: always the whole family, the last 24 h and 7 days
+    const all = await fetch(`${BACKEND}/api/events?limit=500&since=${Date.now()/1000 - 7*86400}`).then(r => r.json());
+    const warns = all.filter(e => WARN.has(e.kind)), now = Date.now() / 1000;
+    $("k24").textContent = warns.filter(e => e.ts >= now - 86400).length;
+    $("k7").textContent = warns.length;
+    const c = {}; warns.forEach(e => c[e.kind] = (c[e.kind] || 0) + 1);
+    const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+    $("kTop").textContent = top ? `${KINDS[top[0]].label} (${top[1]})` : "None";
+  }catch(e){ events = []; }
+  renderList();
+}
+document.querySelectorAll("#periods .rbtn").forEach(b => b.onclick = () => {
+  hours = Number(b.dataset.h);
+  document.querySelectorAll("#periods .rbtn").forEach(x => x.classList.toggle("on", x === b));
+  loadHistory();
+});
+$("dev").onchange = loadHistory;
+$("other").onchange = renderList;
+
+/* ---------- alerts on this phone (same switch as the bell on the Live Map) ---------- */
+function notiRefresh(){
+  const on = KinAlerts.isOn();
+  const perm = "Notification" in window ? Notification.permission : "unsupported";
+  $("notiState").textContent = on
+    ? "On: every KinTrack page shows a red banner, plays a sound and (Android) vibrates when a band raises a warning. Keep a KinTrack page open."
+    : "Off. Turn on to get a banner, a sound and a vibration on every KinTrack page when a band raises a warning.";
+  if(on && perm === "denied") $("notiState").textContent += " System notifications are blocked in the browser settings.";
+  $("notiBtn").textContent = on ? "Turn off" : "Turn on";
+}
+$("notiBtn").onclick = () => KinAlerts.isOn() ? KinAlerts.disable() : KinAlerts.enable();
+document.addEventListener("kinalerts:change", notiRefresh);
+
+/* ---------- start ---------- */
+document.querySelector('#periods .rbtn[data-h="168"]').classList.add("on");
+notiRefresh();
+refreshActive().then(loadHistory);
+setInterval(refreshActive, 3000);
+setInterval(loadHistory, 15000);
+</script>
+</body>
+</html>

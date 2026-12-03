@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="config.js?v=1"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>KinTrack admin</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --line:#e5e7eb; --text:#111827; --mute:#6b7280; --green:#16a34a; --amber:#d97706; --red:#dc2626; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:12px; padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; }
+  header h1 { font-size:16px; margin:0; flex:1; }
+  .pill { font-size:12px; padding:3px 9px; border-radius:99px; border:1px solid var(--line); color:var(--mute); }
+  .pill.ok { color:var(--green); border-color:#bbf7d0; background:#f0fdf4; }
+  .pill.bad { color:var(--red); border-color:#fecaca; background:#fef2f2; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); background:var(--card); border-radius:8px; cursor:pointer; }
+  button:hover { border-color:var(--green); color:var(--green); }
+  main { max-width:1100px; margin:0 auto; padding:18px 16px 40px; display:grid; gap:16px; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .card .n { font-size:26px; font-weight:600; }
+  .card .l { color:var(--mute); font-size:12px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  section h2 { font-size:13px; margin:0; padding:12px 16px; border-bottom:1px solid var(--line); color:var(--mute); text-transform:uppercase; letter-spacing:.04em; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; min-width:720px; }
+  th, td { text-align:left; padding:9px 16px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { font-weight:500; color:var(--mute); font-size:12px; }
+  tr:last-child td { border-bottom:0; }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:7px; background:#9ca3af; }
+  .dot.on { background:var(--green); box-shadow:0 0 0 3px #dcfce7; }
+  .dot.slow { background:var(--amber); }
+  .bar { display:inline-block; width:48px; height:7px; background:#e5e7eb; border-radius:4px; vertical-align:middle; margin-right:6px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--green); }
+  .bar.low i { background:var(--red); }
+  .mute { color:var(--mute); }
+  .warn { color:var(--red); }
+  .empty { padding:22px 16px; color:var(--mute); }
+  #login { max-width:340px; margin:80px auto; display:none; }
+  #login input { width:100%; padding:9px 11px; border:1px solid var(--line); border-radius:8px; font:inherit; margin:10px 0; }
+  #login button { width:100%; }
+</style>
+</head>
+<body>
+<div id="login" class="card">
+  <b>KinTrack admin</b>
+  <p class="mute" style="margin:6px 0 0">Enter the admin password.</p>
+  <form id="f"><input id="pw" type="password" autocomplete="current-password" placeholder="Admin password"><button>Open</button></form>
+  <div id="loginMsg" class="warn"></div>
+</div>
+
+<div id="app" style="display:none">
+<header>
+  <h1>KinTrack admin</h1>
+  <span id="status" class="pill">connecting…</span>
+  <span id="updated" class="pill">–</span>
+  <button id="lock">Lock</button>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><div class="n" id="cOnline">–</div><div class="l">devices online</div></div>
+    <div class="card"><div class="n" id="cParent">–</div><div class="l">parent units on Wi-Fi</div></div>
+    <div class="card"><div class="n" id="cSamples">–</div><div class="l">stored position reports</div></div>
+    <div class="card"><div class="n" id="cEvents">–</div><div class="l">stored events</div></div>
+  </div>
+
+  <section>
+    <h2>Devices</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Device</th><th>Status</th><th>Last report</th><th>Reaches the back-end</th><th>Battery</th><th>Signal</th><th>GPS</th><th>UWB</th><th>State</th></tr></thead>
+      <tbody id="devs"></tbody>
+    </table></div>
+    <div id="noDevs" class="empty" style="display:none">No device has connected yet.</div>
+  </section>
+
+  <section>
+    <h2>Latest events</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Time</th><th>Device</th><th>Kind</th><th>What happened</th></tr></thead>
+      <tbody id="evs"></tbody>
+    </table></div>
+  </section>
+</main>
+</div>
+
+<script>
+const BACKEND = window.KIN_BACKEND;
+const KEY = "kintrackAdmin";                       // kept for this browser tab only
+const $ = id => document.getElementById(id);
+let timer = null, serverSkew = 0;
+
+const auth = () => "Basic " + btoa("admin:" + (sessionStorage.getItem(KEY) || ""));
+function showLogin(msg){ $("app").style.display = "none"; $("login").style.display = "block"; $("loginMsg").textContent = msg || ""; clearTimeout(timer); $("pw").focus(); }
+$("f").onsubmit = async e => { e.preventDefault(); sessionStorage.setItem(KEY, $("pw").value); $("pw").value = ""; await load(true); };
+$("lock").onclick = () => { sessionStorage.removeItem(KEY); showLogin(""); };
+
+// "online" = the back-end heard from it in the last 30 s (the parent posts every 3 s, a band is heard about every 5 s)
+const ONLINE_S = 30, SLOW_S = 90;
+const bandName = id => (/^HUB-/.test(id) ? "Parent unit " : "Band ") + String(id).split("-").pop();
+function ago(s){ return s < 5 ? "just now" : s < 60 ? Math.round(s) + " s ago" : s < 3600 ? Math.floor(s/60) + " min ago" : s < 86400 ? Math.floor(s/3600) + " h ago" : Math.floor(s/86400) + " d ago"; }
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+function row(d, now){
+  const age = Math.max(0, now - d.last_seen);
+  const on = age < ONLINE_S, slow = !on && age < SLOW_S;
+  const via = d.role === "parent" ? "Wi-Fi (direct)" : d.hops > 0 ? `LoRa, ${d.hops} hop${d.hops > 1 ? "s" : ""}` : "LoRa (direct)";
+  const bat = d.battery;
+  const batHtml = bat == null ? '<span class="mute">–</span>'
+    : `<span class="bar ${bat < 20 ? "low" : ""}"><i style="width:${Math.max(0, Math.min(100, bat))}%"></i></span>${bat}%` + (d.mv ? ` <span class="mute">${(d.mv/1000).toFixed(2)} V</span>` : "");
+  const sig = d.role === "parent" ? '<span class="mute">–</span>' : d.rssi == null ? '<span class="mute">–</span>' : `${d.rssi} dBm`;
+  const gps = d.fix ? `fix, ${d.sats} sats` : '<span class="mute">no fix</span>';
+  const uwb = d.uwb_cm != null ? (d.uwb_cm / 100).toFixed(2) + " m" : '<span class="mute">–</span>';
+  const st = d.state && d.state !== "idle" ? `<b class="warn">${esc(d.state)}</b>` : '<span class="mute">idle</span>';
+  return `<tr><td><b>${esc(bandName(d.id))}</b> <span class="mute">${esc(d.id)}</span></td>
+    <td><span class="dot ${on ? "on" : slow ? "slow" : ""}"></span>${on ? "online" : slow ? "slow" : "offline"}</td>
+    <td>${ago(age)}</td><td>${esc(via)}</td><td>${batHtml}</td><td>${sig}</td><td>${gps}</td><td>${uwb}</td><td>${st}</td></tr>`;
+}
+
+async function load(first){
+  try{
+    const r = await fetch(BACKEND + "/api/admin/overview", { headers:{ Authorization: auth() } });
+    if(r.status === 401){ sessionStorage.removeItem(KEY); showLogin(first ? "That password is not right." : "Please enter the password again."); return; }
+    if(r.status === 429){ showLogin("Too many wrong tries. Wait a few minutes."); return; }
+    if(!r.ok) throw new Error("http " + r.status);
+    const j = await r.json();
+    $("login").style.display = "none"; $("app").style.display = "block";
+    const now = j.now;
+    const devs = (j.devices || []).slice().sort((a, b) => (a.role === "parent" ? -1 : 1) - (b.role === "parent" ? -1 : 1) || a.id.localeCompare(b.id));
+    $("devs").innerHTML = devs.map(d => row(d, now)).join("");
+    $("noDevs").style.display = devs.length ? "none" : "block";
+    const online = devs.filter(d => now - d.last_seen < ONLINE_S);
+    $("cOnline").textContent = online.length + " / " + devs.length;
+    const parents = online.filter(d => d.role === "parent");
+    $("cParent").textContent = parents.length;
+    $("cParent").style.color = parents.length ? "var(--green)" : "var(--red)";
+    $("cSamples").textContent = (j.database.samples || 0).toLocaleString();
+    $("cEvents").textContent = (j.database.events || 0).toLocaleString();
+    $("evs").innerHTML = (j.events || []).map(e => `<tr><td>${new Date(e.ts * 1000).toLocaleString([], { month:"short", day:"numeric", hour:"2-digit", minute:"2-digit", second:"2-digit" })}</td>
+      <td>${esc(e.device_id)}</td><td class="${e.level === "warn" ? "warn" : ""}">${esc(e.kind)}</td><td>${esc(e.text)}</td></tr>`).join("") || '<tr><td colspan="4" class="empty">No events yet.</td></tr>';
+    $("status").textContent = parents.length ? "parent connected" : "no parent connected"; $("status").className = "pill " + (parents.length ? "ok" : "bad");
+    $("updated").textContent = "updated " + new Date().toLocaleTimeString();
+  }catch(e){
+    $("status").textContent = "back-end not reachable"; $("status").className = "pill bad";
+  }
+  clearTimeout(timer); timer = setTimeout(() => load(false), document.hidden ? 15000 : 3000);
+}
+if(sessionStorage.getItem(KEY)) load(true); else showLogin("");
+</script>
+</body>
+</html>
